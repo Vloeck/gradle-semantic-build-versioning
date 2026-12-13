@@ -6,6 +6,8 @@
 This project is a fork of the [Semantic versioning for Gradle plugin by vivin](https://github.com/vivin/gradle-semantic-build-versioning). This version of the plugin adds the option to tag the same commit several times with a new version
  (fork of https://github.com/javamuc/gradle-semantic-build-versioning). This version has updated dependencies, in particular org.eclipse.jgit, which resolves some issues with incorrect detection of uncommitted changes affecting tagging.
 
+This repository continues the [alcideio fork](https://github.com/alcideio/gradle-semantic-build-versioning). Starting with version 5.x the plugin is published as `de.vloeck.gradle-semantic-build-versioning` (Maven coordinates `de.vloeck:gradle-semantic-build-versioning`) instead of `io.alcide.gradle-semantic-build-versioning`.
+
   * [Introduction](#introduction)
   * [Usage](#usage)
   * [Project properties](#project-properties)
@@ -52,7 +54,7 @@ As this is a settings plugin, it is applied to `settings.gradle` and  so version
 Clone this repository and publish it in your local maven repository:
 
 ```bash
-$ git clone https://github.com/alcideio/gradle-semantic-build-versioning.git
+$ git clone https://github.com/Vloeck/gradle-semantic-build-versioning.git
 $ cd  gradle-semantic-build-versioning
 $ ./gradlew publishToMavenLocal
 ```
@@ -67,11 +69,11 @@ buildscript {
         }
     }
     dependencies {
-        classpath 'io.alcide:gradle-semantic-build-versioning:4.2.1'
+        classpath 'de.vloeck:gradle-semantic-build-versioning:<version>'
     }
 }
 
-apply plugin: 'io.alcide.gradle-semantic-build-versioning'
+apply plugin: 'de.vloeck.gradle-semantic-build-versioning'
 ```
 
 Additionally you need an (at least) empty `semantic-build-versioning.gradle` file in the corresponding project-directory of each project in the build that should be handled by this plugin. This file allows you to set options to configure the plugin's behavior (see [Options and use-cases](#options-and-use-cases)). If you do not want to version your sub-projects separately from the main project, and instead want to keep their versions in sync with the parent project, you can simply add `semantic-build-versioning.gradle` only under the root project and do something like the following in the root project's `build.gradle`:
@@ -87,7 +89,7 @@ Instead of a `semantic-build-versioning.gradle` file, the root project can be co
 
 ```kotlin
 plugins {
-    id("io.alcide.gradle-semantic-build-versioning") version "<version>"
+    id("de.vloeck.gradle-semantic-build-versioning") version "<version>"
 }
 
 semanticBuildVersioning {
@@ -111,7 +113,7 @@ The `semanticBuildVersioning { }` accessor is generated when the plugin is appli
 
 This is usually enough to start using the plugin. Assuming that you already have tags that are (or contain) semantic versions, the plugin will search for all nearest ancestor-tags, select the latest<sup>1</sup> of them as the base version, and increment the component with the least precedence. The nearest ancestor-tags are those tags with a path between them and the `HEAD` commit, without any intervening tags. This is the default behavior of the plugin.
 
-If you need the `TagTask` class in your Gradle build script, for example, for a construct like `tasks.withType(TagTask) { it.dependsOn publish }`, or when you want to define additional tag tasks, you can add the plugin's classes to the build script classpath by simply doing `plugins { id 'io.alcide.gradle-semantic-build-versioning' version '4.2.1' apply false }`.
+If you need the `TagTask` class in your Gradle build script, for example, for a construct like `tasks.withType(TagTask) { it.dependsOn publish }`, or when you want to define additional tag tasks, you can add the plugin's classes to the build script classpath by simply doing `plugins { id 'de.vloeck.gradle-semantic-build-versioning' version '<version>' apply false }`.
 
 <sup>1</sup> Latest based on ordering-rules defined in the semantic-version specification, **not latest by date**.
 

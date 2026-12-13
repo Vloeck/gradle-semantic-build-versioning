@@ -43,7 +43,6 @@ class SemanticBuildVersion(val project: Project) {
 
         var componentToAutobump: VersionComponent? = null
 
-        // Spock mocks of VersionUtils return null here
         for(message in versionUtils.autobumpMessages) {
             if(!newPreRelease && autobump.newPreReleasePattern != null) {
                 newPreRelease = autobump.newPreReleasePattern!!.matcher(message).find()

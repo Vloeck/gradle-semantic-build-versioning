@@ -293,7 +293,9 @@ class VersionUtilsSpecification extends Specification {
 
     def 'calling toString multiple times on SemanticBuildVersion only calculates the version once'() {
         given:
-        semanticBuildVersion.versionUtils = Mock(VersionUtils)
+        semanticBuildVersion.versionUtils = Mock(VersionUtils) {
+            autobumpMessages >> []
+        }
 
         when:
         10.times { semanticBuildVersion.toString() }

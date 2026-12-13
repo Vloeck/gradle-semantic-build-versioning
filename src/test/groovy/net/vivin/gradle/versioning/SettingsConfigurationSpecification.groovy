@@ -26,7 +26,7 @@ class SettingsConfigurationSpecification extends Specification {
                 }
             }
 
-            apply(plugin = "io.alcide.gradle-semantic-build-versioning")
+            apply(plugin = "de.vloeck.gradle-semantic-build-versioning")
 
             configure<net.vivin.gradle.versioning.SemanticBuildVersionConfiguration> {
                 startingVersion = "1.1.0"

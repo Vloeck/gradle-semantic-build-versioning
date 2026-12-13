@@ -62,7 +62,7 @@ class VersionComparator : Comparator<String> {
 
     companion object {
         private val VERSION_AT_START_PATTERN = Pattern.compile("(\\d++\\.\\d++\\.\\d++)")
-        private val PRE_RELEASE_PART_PATTERN = Pattern.compile("(?<=^\\d+\\.\\d+\\.\\d+)-(?<preReleasePart>.*)$")
+        private val PRE_RELEASE_PART_PATTERN = Pattern.compile("^\\d+\\.\\d+\\.\\d+-(?<preReleasePart>[^+]*)")
         private val NUMERIC_COMPONENT_PATTERN = Pattern.compile("\\d++")
         private val DOT = Pattern.compile("\\.")
     }

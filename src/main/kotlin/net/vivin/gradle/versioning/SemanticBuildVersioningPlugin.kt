@@ -86,21 +86,22 @@ class SemanticBuildVersioningPlugin : Plugin<Settings> {
 
             project.extensions.extraProperties.set("hasUncommittedChanges", MethodClosure(semanticBuildVersion.versionUtils, "hasUncommittedChanges"))
 
-            project.tasks.create("tag", TagTask::class.java) {
+            project.tasks.register("tag", TagTask::class.java) {
                 it.group = "versioning"
                 it.description = "Create a tag for the version"
                 it.tagPrefix = semanticBuildVersion.config.tagPrefix
             }
 
-            project.tasks.create("printVersion").doLast {
-                logger.quiet(project.version.toString())
+            project.tasks.register("printVersion") {
+                it.doLast {
+                    logger.quiet(project.version.toString())
+                }
             }
 
-            project.tasks.all {
-                if(it.name == "release") {
-                    it.doLast {
-                        logger.lifecycle("Releasing '${project.name}' with version '${project.version}'")
-                    }
+            // filtering by name does not create tasks that are only registered
+            project.tasks.named { it == "release" }.configureEach {
+                it.doLast {
+                    logger.lifecycle("Releasing '${project.name}' with version '${project.version}'")
                 }
             }
         }

@@ -10,7 +10,7 @@ plugins {
 }
 
 
-group = "io.alcide"
+group = "de.vloeck"
 
 tasks.withType<TagTask> {
     dependsOn(tasks.publishPlugins)
