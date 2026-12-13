@@ -238,7 +238,7 @@ class MajorMinorPatchAutobumpingSpecification extends Specification {
                 ||   bump the    ||
                 || minor version ||
                 |||||||||||||||||||
-            '''.stripIndent()
+            '''.stripIndent(true)
 
         and:
         semanticBuildVersion.config.autobump.minorPattern = ~/(?mx)                   # enable multi-line and comment mode
