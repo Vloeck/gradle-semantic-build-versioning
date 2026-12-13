@@ -79,6 +79,34 @@ subprojects {
 }
 ```
 
+**Alternatively, configure the root project in settings.gradle.kts**
+
+Instead of a `semantic-build-versioning.gradle` file, the root project can be configured with the `semanticBuildVersioning` block in the settings script. Using this block opts the root project into versioning; using it together with a `semantic-build-versioning.gradle` file in the root project fails the build. Sub-projects are still configured with their own `semantic-build-versioning.gradle` files. All [options](#options-and-use-cases) are available, with Kotlin syntax:
+
+```kotlin
+plugins {
+    id("io.alcide.gradle-semantic-build-versioning") version "<version>"
+}
+
+semanticBuildVersioning {
+    startingVersion = "1.0.0"
+    tagPrefix = "v"
+    tagPattern = "^v".toPattern()
+    matching {
+        major = 1
+    }
+    preRelease {
+        startingVersion = "alpha.0"
+        bump { "alpha." + (it.substringAfter('.').toInt() + 1) }
+    }
+    autobump {
+        majorPattern = "\\[major]".toPattern()
+    }
+}
+```
+
+The `semanticBuildVersioning { }` accessor is generated when the plugin is applied with the `plugins { }` block on a recent Gradle version (it is not available on Gradle 6). Otherwise use `configure<net.vivin.gradle.versioning.SemanticBuildVersionConfiguration> { ... }`. The block also works in a Groovy `settings.gradle`, with the same syntax as the `semantic-build-versioning.gradle` file.
+
 This is usually enough to start using the plugin. Assuming that you already have tags that are (or contain) semantic versions, the plugin will search for all nearest ancestor-tags, select the latest<sup>1</sup> of them as the base version, and increment the component with the least precedence. The nearest ancestor-tags are those tags with a path between them and the `HEAD` commit, without any intervening tags. This is the default behavior of the plugin.
 
 If you need the `TagTask` class in your Gradle build script, for example, for a construct like `tasks.withType(TagTask) { it.dependsOn publish }`, or when you want to define additional tag tasks, you can add the plugin's classes to the build script classpath by simply doing `plugins { id 'io.alcide.gradle-semantic-build-versioning' version '4.2.1' apply false }`.

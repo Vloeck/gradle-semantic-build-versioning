@@ -10,7 +10,7 @@ machine:
 
 test:
   override:
-    - ./gradlew --info clean test -P disableGroovyOptimizations
+    - ./gradlew --info clean test
 
 deployment:
   production:

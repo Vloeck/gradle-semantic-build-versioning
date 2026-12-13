@@ -14,7 +14,7 @@ abstract class InjectGradleRunnerInterceptorBase implements IMethodInterceptor {
         .collect { it.parameterTypes.first() }
 
     static {
-        def pluginClasspathFile = getClass().getResource('/plugin-classpath.txt')
+        def pluginClasspathFile = InjectGradleRunnerInterceptorBase.getResource('/plugin-classpath.txt')
         if (!pluginClasspathFile) {
             throw new BuildException('plugin-classpath.txt is missing, please execute "createPluginClasspathFile" Gradle task', null)
         }
@@ -25,7 +25,7 @@ abstract class InjectGradleRunnerInterceptorBase implements IMethodInterceptor {
             .collect { "'$it'" }
             .join(", ")
 
-        def jacocoAgentClasspathFile = getClass().getResource('/jacoco-agent-classpath.txt')
+        def jacocoAgentClasspathFile = InjectGradleRunnerInterceptorBase.getResource('/jacoco-agent-classpath.txt')
         if (!jacocoAgentClasspathFile) {
             throw new BuildException('jacoco-agent-classpath.txt is missing, please execute "createJacocoAgentClasspathFile" Gradle task', null)
         }
