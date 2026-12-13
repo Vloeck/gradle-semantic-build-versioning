@@ -2,6 +2,7 @@ package net.vivin.gradle.versioning.spock.extensions.git
 
 import net.vivin.gradle.versioning.TestRepository
 import org.eclipse.jgit.junit.RepositoryTestCase
+import org.junit.rules.TestName
 import org.spockframework.runtime.extension.IMethodInterceptor
 import org.spockframework.runtime.extension.IMethodInvocation
 import spock.lang.Specification
@@ -32,6 +33,23 @@ class InjectTestRepositoriesIntoFieldsInterceptor implements IMethodInterceptor 
 
         def repositoryTestCase = new RepositoryTestCase() {
             def getDb() { super.db }
+
+            // JGit relies on these JUnit 4 rules, which are not applied when running under Spock
+            void setUp() {
+                currentTest = new TestName() {
+                    String getMethodName() { 'spock' }
+                }
+                testRoot.create()
+                super.setUp()
+            }
+
+            void tearDown() {
+                try {
+                    super.tearDown()
+                } finally {
+                    testRoot.delete()
+                }
+            }
 
             def createRepository(bare) { bare ? createBareRepository() : createWorkRepository() }
         }

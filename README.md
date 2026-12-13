@@ -36,6 +36,8 @@ This project is a fork of the [Semantic versioning for Gradle plugin by vivin](h
 
 # Introduction
 
+**NOTE: Version 5.x and above require Java 25 and Gradle 9.1 or newer, as they use JGit 8. Version 4.x still works on Java 8 and older Gradle versions.**
+
 **NOTE: Version 4.x and above will no-longer support Java 7 due to the fact that addressing certain [issues](https://github.com/vivin/gradle-semantic-build-versioning/issues/76) requires upgrading the JGit dependency, which now supports only Java 8 and above. Version 3.x will still work on Java 7 and above, but will unfortunately have the aforementioned known issues. Documentation for 3.x can be found [here](https://github.com/vivin/gradle-semantic-build-versioning/tree/3.x).**
 **NOTE: Plugin configuration and usage has changed significantly since version 2.x. If you are still using that version, the documentation can be found [here](https://github.com/vivin/gradle-semantic-build-versioning/tree/2.x).**
 
@@ -105,7 +107,7 @@ semanticBuildVersioning {
 }
 ```
 
-The `semanticBuildVersioning { }` accessor is generated when the plugin is applied with the `plugins { }` block on a recent Gradle version (it is not available on Gradle 6). Otherwise use `configure<net.vivin.gradle.versioning.SemanticBuildVersionConfiguration> { ... }`. The block also works in a Groovy `settings.gradle`, with the same syntax as the `semantic-build-versioning.gradle` file.
+The `semanticBuildVersioning { }` accessor is generated when the plugin is applied with the `plugins { }` block. Otherwise use `configure<net.vivin.gradle.versioning.SemanticBuildVersionConfiguration> { ... }`. The block also works in a Groovy `settings.gradle`, with the same syntax as the `semantic-build-versioning.gradle` file.
 
 This is usually enough to start using the plugin. Assuming that you already have tags that are (or contain) semantic versions, the plugin will search for all nearest ancestor-tags, select the latest<sup>1</sup> of them as the base version, and increment the component with the least precedence. The nearest ancestor-tags are those tags with a path between them and the `HEAD` commit, without any intervening tags. This is the default behavior of the plugin.
 

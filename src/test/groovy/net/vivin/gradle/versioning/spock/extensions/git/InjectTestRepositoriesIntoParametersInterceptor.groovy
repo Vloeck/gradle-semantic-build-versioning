@@ -1,7 +1,9 @@
 package net.vivin.gradle.versioning.spock.extensions.git
 
+import org.spockframework.runtime.model.MethodInfo
 import net.vivin.gradle.versioning.TestRepository
 import org.eclipse.jgit.junit.RepositoryTestCase
+import org.junit.rules.TestName
 import org.spockframework.runtime.extension.IMethodInterceptor
 import org.spockframework.runtime.extension.IMethodInvocation
 
@@ -23,7 +25,8 @@ class InjectTestRepositoriesIntoParametersInterceptor implements IMethodIntercep
         }
 
         // find all parameters to fill
-        def parametersToFill = parameters.findAll { !invocation.arguments[it.value] }
+        // Spock marks parameters without a value as MISSING_ARGUMENT
+        def parametersToFill = parameters.findAll { invocation.arguments[it.value] in [null, MethodInfo.MISSING_ARGUMENT] }
 
         if(!parametersToFill) {
             invocation.proceed()
@@ -32,6 +35,23 @@ class InjectTestRepositoriesIntoParametersInterceptor implements IMethodIntercep
 
         def repositoryTestCase = new RepositoryTestCase() {
             def getDb() { super.db }
+
+            // JGit relies on these JUnit 4 rules, which are not applied when running under Spock
+            void setUp() {
+                currentTest = new TestName() {
+                    String getMethodName() { 'spock' }
+                }
+                testRoot.create()
+                super.setUp()
+            }
+
+            void tearDown() {
+                try {
+                    super.tearDown()
+                } finally {
+                    testRoot.delete()
+                }
+            }
 
             def createRepository(bare) { bare ? createBareRepository() : createWorkRepository() }
         }

@@ -43,7 +43,7 @@ class SemanticBuildVersioningPlugin : Plugin<Settings> {
 
             if(project.hasProperty("bumpComponent")) {
                 // Groovy property lookup, so an unknown component fails with "No such property: ..."
-                val component = project.property("bumpComponent").toString().toUpperCase().replace('-', '_')
+                val component = project.property("bumpComponent").toString().uppercase().replace('-', '_')
                 semanticBuildVersion.bump = InvokerHelper.getProperty(VersionComponent::class.java, component) as VersionComponent
             }
 

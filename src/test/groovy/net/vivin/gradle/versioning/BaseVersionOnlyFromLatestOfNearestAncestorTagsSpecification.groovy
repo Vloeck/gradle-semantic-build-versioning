@@ -1,7 +1,6 @@
 package net.vivin.gradle.versioning
 
 import org.gradle.api.Project
-import org.gradle.internal.impldep.com.google.common.io.Files
 import org.gradle.tooling.BuildException
 import spock.lang.Specification
 import spock.lang.Subject

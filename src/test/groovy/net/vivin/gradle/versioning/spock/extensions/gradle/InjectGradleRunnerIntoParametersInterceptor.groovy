@@ -1,5 +1,6 @@
 package net.vivin.gradle.versioning.spock.extensions.gradle
 
+import org.spockframework.runtime.model.MethodInfo
 import org.gradle.testkit.runner.GradleRunner
 import org.spockframework.runtime.extension.IMethodInvocation
 
@@ -23,7 +24,8 @@ class InjectGradleRunnerIntoParametersInterceptor extends InjectGradleRunnerInte
         }
 
         // find all parameters to fill
-        def parametersToFill = parameters.findAll { !invocation.arguments[it.value] }
+        // Spock marks parameters without a value as MISSING_ARGUMENT
+        def parametersToFill = parameters.findAll { invocation.arguments[it.value] in [null, MethodInfo.MISSING_ARGUMENT] }
 
         if(!parametersToFill) {
             invocation.proceed()

@@ -1,14 +1,8 @@
 package net.vivin.gradle.versioning
 
-import mockit.Mock
-import mockit.MockUp
-import org.eclipse.jgit.api.Status
-import org.eclipse.jgit.api.StatusCommand
-import org.eclipse.jgit.api.errors.GitAPIException
 import org.eclipse.jgit.lib.Constants
 import org.gradle.api.Project
 import org.gradle.tooling.BuildException
-import spock.lang.Ignore
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Title
@@ -258,7 +252,11 @@ class VersionUtilsSpecification extends Specification {
             .commitAndTag '1.0.0', annotated
 
         and:
-        new File(testRepository.repository.directory, 'objects').eachFileRecurse(FILES) { it.delete() }
+        // JGit creates object files read-only, which prevents deleting them on Windows
+        new File(testRepository.repository.directory, 'objects').eachFileRecurse(FILES) {
+            it.writable = true
+            assert it.delete()
+        }
 
         when:
         versionUtils.determineVersion()
@@ -286,31 +284,11 @@ class VersionUtilsSpecification extends Specification {
 
         then:
         BuildException e = thrown()
-        e.message == 'Unexpected error while determining tag: Peeled line before ref.'
+        e.message.startsWith 'Unexpected error while determining tag: '
+        e.message.endsWith 'Peeled line before ref.'
 
         where:
         annotated << [false, true]
-    }
-
-    @Ignore // the BuildException is not thrown
-    def 'using git-status that throws a GitAPIException causes build to fail'() {
-        given:
-        // Mock this call, because the method declares a checked exception, but never throws it ever
-        // So to test this code path, the call has to be mocked with JMockit
-        new StatusCommand(testRepository.getRepository()) {
-            @Mock
-            Status call() {
-                throw new GitAPIException('error during git-status') {
-                }
-            }
-        }
-
-        when:
-        versionUtils.hasUncommittedChanges()
-
-        then:
-        BuildException e = thrown()
-        e.message == 'Unexpected error while determining repository status: error during git-status'
     }
 
     def 'calling toString multiple times on SemanticBuildVersion only calculates the version once'() {

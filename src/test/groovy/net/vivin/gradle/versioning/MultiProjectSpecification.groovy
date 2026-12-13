@@ -22,6 +22,8 @@ class MultiProjectSpecification extends Specification {
             include 'sub'
         '''.stripIndent()
         new File(gradleRunner.projectDir, 'build.gradle') << 'allprojects { println "$it.name version: $version" }'
+        // Gradle 9 requires the directories of included projects to exist
+        new File(gradleRunner.projectDir, 'sub').mkdir()
 
         when:
         def buildResult = gradleRunner.build()
