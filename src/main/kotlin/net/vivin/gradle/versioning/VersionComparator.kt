@@ -1,7 +1,5 @@
 package net.vivin.gradle.versioning
 
-import java.util.regex.Pattern
-
 class VersionComparator : Comparator<String> {
 
     override fun compare(a: String, b: String): Int {
@@ -27,8 +25,8 @@ class VersionComparator : Comparator<String> {
             return 0
         }
 
-        val aPreReleaseComponents = DOT.split(preReleasePart(a))
-        val bPreReleaseComponents = DOT.split(preReleasePart(b))
+        val aPreReleaseComponents = preReleasePart(a).split('.')
+        val bPreReleaseComponents = preReleasePart(b).split('.')
 
         val i = aPreReleaseComponents.indices
             .firstOrNull { it < bPreReleaseComponents.size && aPreReleaseComponents[it] != bPreReleaseComponents[it] }
@@ -37,8 +35,8 @@ class VersionComparator : Comparator<String> {
         val aNonMatchingComponent = aPreReleaseComponents[i]
         val bNonMatchingComponent = bPreReleaseComponents[i]
 
-        val aNumericComponent = NUMERIC_COMPONENT_PATTERN.matcher(aNonMatchingComponent).matches()
-        val bNumericComponent = NUMERIC_COMPONENT_PATTERN.matcher(bNonMatchingComponent).matches()
+        val aNumericComponent = NUMERIC_COMPONENT_PATTERN.matches(aNonMatchingComponent)
+        val bNumericComponent = NUMERIC_COMPONENT_PATTERN.matches(bNonMatchingComponent)
 
         return when {
             aNumericComponent && bNumericComponent -> aNonMatchingComponent.toInt() - bNonMatchingComponent.toInt()
@@ -48,22 +46,15 @@ class VersionComparator : Comparator<String> {
         }
     }
 
-    private fun versionComponents(version: String): Array<String> {
-        val matcher = VERSION_AT_START_PATTERN.matcher(version)
-        matcher.find()
-        return DOT.split(matcher.group())
-    }
+    private fun versionComponents(version: String): List<String> =
+        VERSION_AT_START_PATTERN.find(version)!!.value.split('.')
 
-    private fun preReleasePart(version: String): String {
-        val matcher = PRE_RELEASE_PART_PATTERN.matcher(version)
-        matcher.find()
-        return matcher.group("preReleasePart")
-    }
+    private fun preReleasePart(version: String): String =
+        PRE_RELEASE_PART_PATTERN.find(version)!!.groups["preReleasePart"]!!.value
 
     companion object {
-        private val VERSION_AT_START_PATTERN = Pattern.compile("(\\d++\\.\\d++\\.\\d++)")
-        private val PRE_RELEASE_PART_PATTERN = Pattern.compile("^\\d+\\.\\d+\\.\\d+-(?<preReleasePart>[^+]*)")
-        private val NUMERIC_COMPONENT_PATTERN = Pattern.compile("\\d++")
-        private val DOT = Pattern.compile("\\.")
+        private val VERSION_AT_START_PATTERN = Regex("(\\d++\\.\\d++\\.\\d++)")
+        private val PRE_RELEASE_PART_PATTERN = Regex("^\\d+\\.\\d+\\.\\d+-(?<preReleasePart>[^+]*)")
+        private val NUMERIC_COMPONENT_PATTERN = Regex("\\d++")
     }
 }

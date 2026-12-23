@@ -1,7 +1,6 @@
 package net.vivin.gradle.versioning
 
 import org.gradle.tooling.BuildException
-import java.util.regex.Pattern
 
 class VersionsMatching {
     var major = -1
@@ -18,7 +17,7 @@ class VersionsMatching {
         }
     }
 
-    fun toPattern(): Pattern {
+    fun toRegex(): Regex {
         validate()
 
         var pattern = "(?<!\\d)$major\\."
@@ -33,6 +32,6 @@ class VersionsMatching {
             pattern += "\\d+\\."
         }
 
-        return Pattern.compile(pattern)
+        return Regex(pattern)
     }
 }

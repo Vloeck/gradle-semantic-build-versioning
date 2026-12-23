@@ -45,9 +45,9 @@ This repository continues the [alcideio fork](https://github.com/alcideio/gradle
 
 This is a Gradle plugin that provides support for [semantic versioning](http://semver.org) of builds. It is quite easy to use and extremely configurable. The plugin allows you to bump the major, minor, patch or pre-release version based on the latest version, which is identified from a git tag. It also allows you to bump pre-release versions based on a scheme that you define. The version can be bumped by using version-component-specific project properties or can be bumped automatically based on the contents of a commit message. If no manual bumping is done via commit message or project property, the plugin will increment the version-component with the lowest precedence; this is usually the patch version, but can be the pre-release version if the latest version is a pre-release one. The plugin does its best to ensure that you do not accidentally violate semver rules while generating your versions; in cases where this might happen the plugin forces you to be explicit about violating these rules.
 
-As this is a settings plugin, it is applied to `settings.gradle` and  so version calculation is performed right at the start of the build, before any projects are configured. This means that the project version is immediately available (almost as if it was set explicitly -- which it effectively is), and will never change during the build (barring some other, external task that attempts to modify the version during the build). While the build is running, tagging or changing the project properties will not influence the version that was calculated at the start of the build.
+As this is a settings plugin, it is applied to `settings.gradle.kts` and  so version calculation is performed right at the start of the build, before any projects are configured. This means that the project version is immediately available (almost as if it was set explicitly -- which it effectively is), and will never change during the build (barring some other, external task that attempts to modify the version during the build). While the build is running, tagging or changing the project properties will not influence the version that was calculated at the start of the build.
 
-**Note**: The gradle documentation specifies that the version property is an `Object` instance. So to be absolutely safe, and especially if you might change versioning-plugins later, you should use the `toString()` method on `project.version`. However, this plugin does set the value of `project.version` to a `String` instance and hence you can treat it as such. While the version property is a string, it does expose some additional properties. These are `snapshot`, `major`, `minor`, `patch` and `preRelease`. `snapshot` is a boolean and can be used for release vs. snapshot project-configuration, instead of having to do an `endsWith()` check. `major`, `minor`, `patch` and `preRelease` bear the single version components for further usage in the build process. `major`, `minor` and `patch` are of type `int` and are always set, `preRelease` is a `String` and can be `null` if the current version is not a pre-release version.
+`project.version` is a typed `net.vivin.gradle.versioning.BuildVersion`. Use `project.version.toString()` wherever a string is required. Cast it to `BuildVersion` to access `snapshot`, `major`, `minor`, `patch`, and nullable `preRelease` properties. Version calculation finishes before project build scripts run.
 
 # Usage
 
@@ -59,33 +59,7 @@ $ cd  gradle-semantic-build-versioning
 $ ./gradlew publishToMavenLocal
 ```
 
-**In settings.gradle**
-```gradle
-buildscript {
-    repositories {
-        mavenLocal()
-        maven {
-            url 'https://plugins.gradle.org/m2/'
-        }
-    }
-    dependencies {
-        classpath 'de.vloeck:gradle-semantic-build-versioning:<version>'
-    }
-}
-
-apply plugin: 'de.vloeck.gradle-semantic-build-versioning'
-```
-
-Additionally you need an (at least) empty `semantic-build-versioning.gradle` file in the corresponding project-directory of each project in the build that should be handled by this plugin. This file allows you to set options to configure the plugin's behavior (see [Options and use-cases](#options-and-use-cases)). If you do not want to version your sub-projects separately from the main project, and instead want to keep their versions in sync with the parent project, you can simply add `semantic-build-versioning.gradle` only under the root project and do something like the following in the root project's `build.gradle`:
-```gradle
-subprojects {
-    version = rootProject.version
-}
-```
-
-**Alternatively, configure the root project in settings.gradle.kts**
-
-Instead of a `semantic-build-versioning.gradle` file, the root project can be configured with the `semanticBuildVersioning` block in the settings script. Using this block opts the root project into versioning; using it together with a `semantic-build-versioning.gradle` file in the root project fails the build. Sub-projects are still configured with their own `semantic-build-versioning.gradle` files. All [options](#options-and-use-cases) are available, with Kotlin syntax:
+**In settings.gradle.kts**
 
 ```kotlin
 plugins {
@@ -95,31 +69,61 @@ plugins {
 semanticBuildVersioning {
     startingVersion = "1.0.0"
     tagPrefix = "v"
-    tagPattern = "^v".toPattern()
+    tagPattern = "^v".toRegex()
     matching {
         major = 1
     }
     preRelease {
         startingVersion = "alpha.0"
+        pattern = Regex("alpha.*")
         bump { "alpha." + (it.substringAfter('.').toInt() + 1) }
     }
     autobump {
-        majorPattern = "\\[major]".toPattern()
+        majorPattern = "\\[major]".toRegex()
     }
 }
 ```
 
-The `semanticBuildVersioning { }` accessor is generated when the plugin is applied with the `plugins { }` block. Otherwise use `configure<net.vivin.gradle.versioning.SemanticBuildVersionConfiguration> { ... }`. The block also works in a Groovy `settings.gradle`, with the same syntax as the `semantic-build-versioning.gradle` file.
+Setting a root option opts the root project into versioning. To use the defaults, set `startingVersion = "0.1.0"`. Configure independently versioned subprojects in the same settings block:
+
+```kotlin
+include(":library")
+
+semanticBuildVersioning {
+    project(":library") {
+        startingVersion = "1.0.0"
+        tagPrefix = "library-"
+        tagPattern = Regex("^library-")
+    }
+}
+```
+
+Only configured projects receive versions and versioning tasks. Subproject paths must be absolute, such as `:library` or `:libraries:core`. To share the root version instead, use `subprojects { version = rootProject.version }` in `build.gradle.kts`.
+
+The `semanticBuildVersioning { }` accessor is generated when the plugin is applied with `plugins { }`. Otherwise use `configure<net.vivin.gradle.versioning.SemanticBuildVersioningExtension> { ... }`.
+
+**Migration to 5.x:** Move configuration from `semantic-build-versioning.gradle` into the settings block and remove the old file, including empty marker files. Per-project configuration files are no longer supported. All pattern properties now accept Kotlin `Regex` values. Pre-release bump functions have type `(String) -> String?`; tag message functions have type `() -> String?`. `project.version` is a `BuildVersion` instead of a string with Groovy metaclass properties, and `VersionsMatching.toPattern()` is now `toRegex()`. `PreRelease.pattern` holds the suffix regex; `PreRelease.toRegex()` produces the full version regex.
 
 This is usually enough to start using the plugin. Assuming that you already have tags that are (or contain) semantic versions, the plugin will search for all nearest ancestor-tags, select the latest<sup>1</sup> of them as the base version, and increment the component with the least precedence. The nearest ancestor-tags are those tags with a path between them and the `HEAD` commit, without any intervening tags. This is the default behavior of the plugin.
 
-If you need the `TagTask` class in your Gradle build script, for example, for a construct like `tasks.withType(TagTask) { it.dependsOn publish }`, or when you want to define additional tag tasks, you can add the plugin's classes to the build script classpath by simply doing `plugins { id 'de.vloeck.gradle-semantic-build-versioning' version '<version>' apply false }`.
+To use plugin types such as `BuildVersion` and `TagTask` in `build.gradle.kts`, add the plugin to that script's classpath without applying the settings plugin to the project:
+
+```kotlin
+plugins {
+    id("de.vloeck.gradle-semantic-build-versioning") version "<version>" apply false
+}
+
+val buildVersion = version as net.vivin.gradle.versioning.BuildVersion
+val hasUncommittedChanges: () -> Boolean by extra
+```
+
+`hasUncommittedChanges()` checks the repository's current status.
 
 <sup>1</sup> Latest based on ordering-rules defined in the semantic-version specification, **not latest by date**.
 
 # Project properties
 
-The plugin uses project properties to control how the version should be calculated. Some of these properties require values, whereas others don't. The ones that don't, essentially behave like switches and their presence is enough to "turn on" specific behavior. Aside from providing these properties via the commandline using `-P`, the properties can also be specified in any other valid way, similar to how one would provide properties to `settings.gradle`.  For example, you can set them through system properties or environment properties, depending on the situation. You can define them in `gradle.properties` as well if you wish, although that is usually not useful unless you want some sort of global versioning-configuration.
+The plugin uses project properties to control how the version should be calculated. Some of these properties require values, whereas others don't. The ones that don't, essentially behave like switches and their presence is enough to "turn on" specific behavior. Aside from providing these properties via the commandline using `-P`, the properties can also be specified in any other valid way, similar to how one would provide properties to `settings.gradle.kts`.  For example, you can set them through system properties or environment properties, depending on the situation. You can define them in `gradle.properties` as well if you wish, although that is usually not useful unless you want some sort of global versioning-configuration.
 
 ## `bumpComponent`
 
@@ -195,114 +199,43 @@ If you specify the option `--push` to the task, the created tag will also get pu
 
 ### `message`
 
-The `message` property lets you control the annotated tag's message and whether the tag will be an annotated or lightweight one. The value of this property is expected to be a `Callable`, which typically is a closure that returns a string (technically, any type is acceptable and its string representation is what is used). If the return value is `null`, or if the whole property itself is `null`, the created tag will be a lightweight one. By default, the property is set to a closure that returns an empty string, which creates an annotated tag without a message.
+The `message` property accepts a nullable Kotlin function of type `() -> String?`. Returning `null`, or setting the property itself to `null`, creates a lightweight tag. Returning an empty or blank string creates an annotated tag without a message; other messages are trimmed. The default is `{ "" }`.
 
-If you want to change this behavior, you can define your own closure as follows:
+Configure the task in `build.gradle.kts` (with the plugin types on the classpath as shown above):
 
-**Example:** Defining a custom `message` closure:
-```gradle
-tag {
+```kotlin
+tasks.named<net.vivin.gradle.versioning.tasks.TagTask>("tag") {
+    message { "version: ${project.version}" }
+}
+```
+
+The task exposes optional and mandatory functions for reading environment variables, system properties, and Gradle project properties:
+
+| Source | Optional function | Mandatory function |
+| --- | --- | --- |
+| Environment | `fromEnvironmentVariable("tagMessage")` | `fromMandatoryEnvironmentVariable("tagMessage")` |
+| System property (`-D`) | `fromSystemProperty("tagMessage")` | `fromMandatorySystemProperty("tagMessage")` |
+| Project property (`-P`) | `fromProjectProperty("tagMessage")` | `fromMandatoryProjectProperty("tagMessage")` |
+
+Each helper returns a function, evaluated when the tag task runs. An absent optional value returns `null`; an absent mandatory value fails the task. An empty value is allowed in both variants.
+
+```kotlin
+tasks.named<net.vivin.gradle.versioning.tasks.TagTask>("tag") {
+    message = fromEnvironmentVariable("tagMessage")
+}
+```
+
+Use Kotlin's Elvis operator to select the first present value. Empty strings count as present:
+
+```kotlin
+tasks.named<net.vivin.gradle.versioning.tasks.TagTask>("tag") {
     message {
-        "version: ${version}"
+        fromProjectProperty("tagMessage")() ?: fromSystemProperty("tagMessage")()
     }
 }
 ```
 
-The `tag` task exposes six predefined-closures that allow you to provide the tag message via environment or system variables, or project properties (each of which can be made optional or mandatory); you are also able to specify the name of the variable or property. In the optional variants, if the respective variable or property is set but has no value, an empty annotated-tag is created. If the variable or property is not set at all, a lightweight tag is created. If the mandatory variants are used, the absence of the variable or property is considered an error, but an empty value can still be used for an annotated tag without a message. This way you can not only make sure that the user does not forget to set a message, but can also mandate the creation of annotated tags.
-
-**Example:** Retrieving the tag message from an environment variable:
-```gradle
-tag {
-    // Now you can specify the message via the environment variable tagMessage
-    message fromEnvironmentVariable('tagMessage')
-}
-```
-
-**Example:** Retrieving the tag message from a mandatory environment variable:
-```gradle
-tag {
-    // Now you can specify the message via the environment variable tagMessage
-    message fromMandatoryEnvironmentVariable('tagMessage')
-}
-```
-
-**Example:** Retrieving the tag message from a system property:
-```gradle
-tag {
-    // Now you can specify the message via -DtagMessage="..."
-    // e.g. ./gradlew tag -DtagMessage="..."
-    message fromSystemProperty('tagMessage')
-}
-```
-
-**Example:** Retrieving the tag message from a mandatory system property:
-```gradle
-tag {
-    // Now you can specify the message via -DtagMessage="..."
-    // e.g. ./gradlew tag -DtagMessage="..."
-    message fromMandatorySystemProperty('tagMessage')
-}
-```
-
-**Example:** Retrieving the tag message from a project property:
-```gradle
-tag {
-    // Now you can specify the message via -P tagMessage="..."
-    // e.g. ./gradlew tag --push -P tagMessage="..."
-    message fromProjectProperty('tagMessage')
-}
-```
-
-**Example:** Retrieving the tag message from a mandatory project property:
-```gradle
-tag {
-    // Now you can specify the message via -P tagMessage="..."
-    // e.g. ./gradlew tag --push -P tagMessage="..."
-    message fromMandatoryProjectProperty('tagMessage')
-}
-```
-
-**Example:** Retrieving the tag message from a project property
-             or if not present from a system property
-             or if not present create lightweight tag:
-```gradle
-tag {
-    message {
-        [
-            fromProjectProperty('tagMessage'),
-            fromSystemProperty('tagMessage')
-        ].findResult { it() }
-    }
-}
-```
-
-**Example:** Retrieving the tag message from a project property
-             or if not present from a system property
-             or if not present throw an error:
-```gradle
-tag {
-    message {
-        [
-            fromProjectProperty('tagMessage'),
-            fromMandatorySystemProperty('tagMessage')
-        ].findResult { it() }
-    }
-}
-```
-
-**Example:** Retrieving the tag message from a project property
-             or if not present from a system property
-             or if not present create empty annotated tag:
-```gradle
-tag {
-    message {
-        [
-            fromProjectProperty('tagMessage'),
-            fromSystemProperty('tagMessage')
-        ].findResult('') { it() }
-    }
-}
-```
+For a mandatory fallback, use `fromMandatorySystemProperty("tagMessage")()`. For an empty annotated tag when neither value is present, append `?: ""`.
 
 ## `printVersion`
 
@@ -310,7 +243,7 @@ Prints out the calculated version.
 
 # Options and use-cases
 
-The plugin has a few configuration options that you can use to fine-tune its behavior, or to provide additional options to modify the behavior of certain tasks or properties. All these options are configured inside a `semantic-build-versioning.gradle` file that must be present at the root of each project in the build that wants to use this plugin.
+The plugin has a few configuration options that you can use to fine-tune its behavior, or to provide additional options to modify the behavior of certain tasks or properties. Configure these options inside `semanticBuildVersioning { }` in `settings.gradle.kts`, or inside its `project(":sub") { }` block for a subproject. The option examples below show the contents of those blocks.
 
 ## General options
 
@@ -321,8 +254,8 @@ These options control what your versions and tags look like. Using these options
 This sets the version to use when no ancestor tags could be found that were not excluded by filtering. By default it is set to `0.1.0`. This must be a valid semantic-version string **without** pre-release identifiers.
 
 **Example:** First version should be `1.0.0`
-```gradle
-startingVersion = '1.0.0'
+```kotlin
+startingVersion = "1.0.0"
 ```
 
 ### `tagPrefix`
@@ -330,8 +263,8 @@ startingVersion = '1.0.0'
 This option defines an optional prefix to use when tagging a release. By default it is blank, which means that the tag corresponds to the version number.
 
 **Example:** Version tags should look like `v0.1.0`
-```gradle
-tagPrefix = 'v'
+```kotlin
+tagPrefix = "v"
 ```
 
 ### `snapshotSuffix`
@@ -339,8 +272,8 @@ tagPrefix = 'v'
 This is the suffix to use for snapshot versions. By default it is `SNAPSHOT`. This suffix is always attached to the version - separated by a dash - unless the [`release`](#release) property is set or if a tag is checked out and no changes have been made.
 
 **Example:** Snapshot versions should look like `0.1.0-Candidate`
-```gradle
-snapshotSuffix = 'Candidate'
+```kotlin
+snapshotSuffix = "Candidate"
 ```
 
 ## Filtering tags
@@ -353,11 +286,11 @@ These options let you restrict the set of tags considered when determining the b
 
 ### `tagPattern`
 
-This pattern tells the plugin to only consider those tags matching `tagPattern` when trying to determine the base version from the tags in your repository. The value for this option has to be a regular expression. Its default value is `~/\d++\.\d++\.\d++/`, which means that all tags that contain a semantic-version portion are considered, while all others are ignored. This property can be used, for example, to tag and version different sub-projects under a root-project individually, while using the same repository.
+This pattern tells the plugin to only consider those tags matching `tagPattern` when trying to determine the base version from the tags in your repository. The value for this option has to be a regular expression. Its default value is `Regex("""\d++\.\d++\.\d++""")`, which means that all tags that contain a semantic-version portion are considered, while all others are ignored. This property can be used, for example, to tag and version different sub-projects under a root-project individually, while using the same repository.
 
 **Example:** Only tags that start with `foo` should be considered
-```gradle
-tagPattern = ~/^foo/
+```kotlin
+tagPattern = Regex("^foo")
 ```
 
 ### `matching`
@@ -365,14 +298,14 @@ tagPattern = ~/^foo/
 This option is similar in function to [`tagPattern`](#tagpattern), except that it allows you to restrict the set of tags considered, based on the explicitly-specified major, minor, or patch versions. When specifying a version component to match, preceding components (if any) must also be specified. While the effect of `matching` can also be accomplished by `tagPattern`, `matching` provides a more convenient way to restrict the set of considered tags based on versions alone.
 
 **Example:** Only tags with major-version `2` should be considered:
-```gradle
+```kotlin
 matching {
     major = 2
 }
 ```
 
 **Example:** Only tags with major and minor-version `1.2` should be considered:
-```gradle
+```kotlin
 matching {
     major = 1
     minor = 2
@@ -380,7 +313,7 @@ matching {
 ```
 
 **Example:** Only tags with major, minor, and patch-version `1.2.0` should be considered:
-```gradle
+```kotlin
 matching {
     major = 1
     minor = 2
@@ -401,30 +334,30 @@ This option allows you to specify how pre-release versions should be generated a
  - <a id="prerelease.startingversion" />`startingVersion`: This option is required and describes the starting pre-release version of a new pre-release. This value will be used if [`newPreRelease`](#newprerelease) is invoked (either explicitly or via [Automatic bumping based on commit messages](#automatic-bumping-based-on-commit-messages)).
 
    **Example:** Starting version for a pre-release version should be `alpha.0`
-   ```gradle
+   ```kotlin
    preRelease {
-       startingVersion = 'alpha.0'
+       startingVersion = "alpha.0"
    }
    ```
- - <a id="prerelease.pattern" />`pattern`: This option has a function similar to [`tagPattern`](#tagpattern), except that it allows you to restrict the set of tags considered to those tags with pre-release versions matching `pattern`. The value for this has to be a regular expression as a `String`. Its default value is `/.*+$/`. One thing to remember is that starting anchors (`^`) cannot be used, because the actual regular-expression that is used is `~/\d++\.\d++\.\d++-$pattern/`. Hence, if you are trying to filter tags based on pre-release versions starting with some string, it is enough to provide that string in the regular expression without prefixing it with `^`.
+ - <a id="prerelease.pattern" />`pattern`: This option has a function similar to [`tagPattern`](#tagpattern), except that it allows you to restrict the set of tags considered to those tags with pre-release versions matching `pattern`. The value for this has to be a Kotlin `Regex`. Its default value is `Regex(".*+$")`. One thing to remember is that starting anchors (`^`) cannot be used, because the actual regular-expression that is used is `Regex("""\d++\.\d++\.\d++-${pattern.pattern}""", pattern.options)`. Hence, if you are trying to filter tags based on pre-release versions starting with some string, it is enough to provide that string in the regular expression without prefixing it with `^`.
 
    **Example:** Only tags whose pre-release versions start with `alpha` should be considered
-   ```gradle
+   ```kotlin
    preRelease {
-       pattern = /alpha/
+       pattern = Regex("alpha")
    }
    ```
 
    **Note:** Filtering based on `pattern` is performed **after** tags have been filtered based on [`tagPattern`](#tagpattern) and [`matching`](#matching).
 
- - <a id="prerelease.bump" />`bump`: This property allows you to specify how pre-release versions should be incremented or bumped. This is expected to be a closure that accepts a single argument (the base pre-release version), and is expected to return an object, whose `toString()` value is used as the incremented version.
+ - <a id="prerelease.bump" />`bump`: This property allows you to specify how pre-release versions should be incremented or bumped. This is a Kotlin function of type `(String) -> String?`. It accepts the base pre-release identifiers and returns the next identifiers. A null or invalid result fails the build.
 
    **Example:** Defining how the pre-release version should be bumped
-   ```gradle
+   ```kotlin
    preRelease {
        // The bumping scheme is alpha.0 -> alpha.1 -> ... -> alpha.n
-       bump = {
-           "alpha.${((it - ~/^alpha\./) as int) + 1}"
+       bump {
+           "alpha.${it.substringAfter('.').toInt() + 1}"
        }
    }
    ```
@@ -435,29 +368,29 @@ Sometimes you might want to automatically bump your version as part of your cont
 
 ### `autobump`
 
-This option allows you to specify how the build version should be automatically bumped based on the contents of commit messages. The full message of each applicable commit-message is checked to see if a match for any of specified pattern can be found. Note that in the case of multiple matches, the component with the highest precedence wins. This option has the following sub-options:
+This option allows you to specify how the build version should be automatically bumped based on the contents of commit messages. The full message of each applicable commit-message is checked to see if a match for any of specified pattern can be found. Note that in the case of multiple matches, the component with the highest precedence wins. The pattern properties accept nullable Kotlin `Regex` values; set a property to `null` to disable it. This is a breaking change from the previous Java `Pattern` API. This option has the following sub-options:
 
- - `majorPattern`: If any relevant commit message contains a match for `majorPattern`, the major version will be bumped. This has to be a regular expression, and its default value is `~/\[major\]/`, which means `[major]` anywhere in the commit message.
- - `minorPattern`: If any relevant commit message contains a match for `minorPattern`, the minor version will be bumped. This has to be a regular expression, and its default value is `~/\[minor\]/`, which means `[minor]` anywhere in the commit message.
- - `patchPattern`: If any relevant commit message contains a match for `patchPattern`, the patch version will be bumped. This has to be a regular expression, and its default value is `~/\[patch\]/`, which means `[patch]` anywhere in the commit message.
- - `newPreReleasePattern`: If any relevant commit message contains a match for `newPreReleasePattern`, then a new pre-release version will be created. If no major or minor-version bumping is specified via autobumping or manually, the new pre-release version will be created after bumping the patch version. Otherwise, the new pre-release version is created after bumping the appropriate component. The same restrictions and rules that apply to the [`newPreRelease`](#newprerelease) property apply here as well. This has to be a regular expression, and its default value is `~/\[new-pre-release\]/`, which means `[new-pre-release]` anywhere in the message.
- - `promoteToReleasePattern`: If any relevant commit message contains a match for `promoteToReleasePattern`, the version will be promoted to a release version. The same rules that apply to the [`promoteToRelease`](#promotetorelease) property apply here as well. This has to be a regular expression, and its default value is `~/\[promote\]/`, which means `[promote]` anywhere in any line.
+ - `majorPattern`: If any relevant commit message contains a match for `majorPattern`, the major version will be bumped. This has to be a regular expression, and its default value is `Regex("""\[major\]""")`, which means `[major]` anywhere in the commit message.
+ - `minorPattern`: If any relevant commit message contains a match for `minorPattern`, the minor version will be bumped. This has to be a regular expression, and its default value is `Regex("""\[minor\]""")`, which means `[minor]` anywhere in the commit message.
+ - `patchPattern`: If any relevant commit message contains a match for `patchPattern`, the patch version will be bumped. This has to be a regular expression, and its default value is `Regex("""\[patch\]""")`, which means `[patch]` anywhere in the commit message.
+ - `newPreReleasePattern`: If any relevant commit message contains a match for `newPreReleasePattern`, then a new pre-release version will be created. If no major or minor-version bumping is specified via autobumping or manually, the new pre-release version will be created after bumping the patch version. Otherwise, the new pre-release version is created after bumping the appropriate component. The same restrictions and rules that apply to the [`newPreRelease`](#newprerelease) property apply here as well. This has to be a regular expression, and its default value is `Regex("""\[new-pre-release\]""")`, which means `[new-pre-release]` anywhere in the message.
+ - `promoteToReleasePattern`: If any relevant commit message contains a match for `promoteToReleasePattern`, the version will be promoted to a release version. The same rules that apply to the [`promoteToRelease`](#promotetorelease) property apply here as well. This has to be a regular expression, and its default value is `Regex("""\[promote\]""")`, which means `[promote]` anywhere in any line.
 
 **Example:** Defining custom patterns to be used by `autobump`
-```gradle
+```kotlin
 autobump {
-    majorPattern = ~/(?m)^\[bump-major\]$/                    # match "[bump-major]" on its own line without leading or trailing characters
-    minorPattern = ~/(?m)^\[bump-minor\]$/                    # match "[bump-minor]" on its own line without leading or trailing characters
-    patchPattern = ~/(?m)^\[bump-patch\]$/                    # match "[bump-patch]" on its own line without leading or trailing characters
-    newPreReleasePattern = ~/(?m)^\[make-new-pre-release\]$/  # match "[make-new-pre-release]" on its own line without leading or trailing characters
-    promoteToReleasePattern = ~/(?m)^\[promote-to-release\]$/ # match "[promote-to-release]" on its own line without leading or trailing characters
+    majorPattern = Regex("""(?m)^\[bump-major\]$""") // match "[bump-major]" on its own line without leading or trailing characters
+    minorPattern = Regex("""(?m)^\[bump-minor\]$""") // match "[bump-minor]" on its own line without leading or trailing characters
+    patchPattern = Regex("""(?m)^\[bump-patch\]$""") // match "[bump-patch]" on its own line without leading or trailing characters
+    newPreReleasePattern = Regex("""(?m)^\[make-new-pre-release\]$""") // match "[make-new-pre-release]" on its own line without leading or trailing characters
+    promoteToReleasePattern = Regex("""(?m)^\[promote-to-release\]$""") // match "[promote-to-release]" on its own line without leading or trailing characters
 }
 ```
 
 **Example:** Defining a multi-line pattern to be used by `autobump`
-```gradle
+```kotlin
 autobump {
-    minorPattern = ~/(?mx)                   # enable multi-line and comment mode
+    minorPattern = Regex("""(?mx)                   # enable multi-line and comment mode
                      ^\|++\n                 # a line full of pipes
                      \|{2}                   # two pipes
                          \s++                # spaces
@@ -472,16 +405,16 @@ autobump {
                          \|{2}               # two pipes
                          \n                  # EOL
                      \|++$                   # a line full of pipes
-                    /
+                    """)
 
-    # matches the following roughly, tolerating some typos,
-    # like wrong amount of pipes in the header or footer line
-    # or wrong amount of spaces between pipes and text:
-    #
-    # |||||||||||||||||||
-    # ||   bump the    ||
-    # || minor version ||
-    # |||||||||||||||||||
+    // matches the following roughly, tolerating some typos,
+    // like wrong amount of pipes in the header or footer line
+    // or wrong amount of spaces between pipes and text:
+    //
+    // |||||||||||||||||||
+    // ||   bump the    ||
+    // || minor version ||
+    // |||||||||||||||||||
 }
 ```
 **Notes**:

@@ -1,0 +1,198 @@
+package net.vivin.gradle.versioning
+
+import net.vivin.gradle.versioning.VersionComponent.*
+import org.gradle.tooling.BuildException
+import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.DynamicTest.dynamicTest
+import org.junit.jupiter.api.TestFactory
+
+class NewPreReleaseTest {
+    private data class Case(val startingVersion: String, val tagNames: List<String>, val bumpComponent: VersionComponent?, val snapshot: Boolean, val annotated: Boolean, val expectedVersion: String)
+
+    @TestFactory
+    fun cases0() = tests(listOf(
+        Case("0.0.0", listOf(), null, false, false, "0.0.1-pre.0"),
+        Case("0.0.0", listOf(), PATCH, false, false, "0.0.1-pre.0"),
+        Case("0.0.0", listOf(), MINOR, false, false, "0.1.0-pre.0"),
+        Case("0.0.0", listOf(), MAJOR, false, false, "1.0.0-pre.0"),
+        Case("0.0.0", listOf(), null, true, false, "0.0.1-pre.0-SNAPSHOT"),
+        Case("0.0.0", listOf(), PATCH, true, false, "0.0.1-pre.0-SNAPSHOT"),
+        Case("0.0.0", listOf(), MINOR, true, false, "0.1.0-pre.0-SNAPSHOT"),
+        Case("0.0.0", listOf(), MAJOR, true, false, "1.0.0-pre.0-SNAPSHOT"),
+        Case("0.0.0", listOf(), null, false, true, "0.0.1-pre.0"),
+        Case("0.0.0", listOf(), PATCH, false, true, "0.0.1-pre.0"),
+        Case("0.0.0", listOf(), MINOR, false, true, "0.1.0-pre.0"),
+        Case("0.0.0", listOf(), MAJOR, false, true, "1.0.0-pre.0"),
+        Case("0.0.0", listOf(), null, true, true, "0.0.1-pre.0-SNAPSHOT"),
+        Case("0.0.0", listOf(), PATCH, true, true, "0.0.1-pre.0-SNAPSHOT"),
+        Case("0.0.0", listOf(), MINOR, true, true, "0.1.0-pre.0-SNAPSHOT"),
+        Case("0.0.0", listOf(), MAJOR, true, true, "1.0.0-pre.0-SNAPSHOT"),
+        Case("0.0.1", listOf(), null, false, false, "0.0.1-pre.0"),
+        Case("0.0.1", listOf(), PATCH, false, false, "0.0.1-pre.0"),
+        Case("0.0.1", listOf(), MINOR, false, false, "0.1.0-pre.0"),
+        Case("0.0.1", listOf(), MAJOR, false, false, "1.0.0-pre.0"),
+        Case("0.0.1", listOf(), null, true, false, "0.0.1-pre.0-SNAPSHOT"),
+        Case("0.0.1", listOf(), PATCH, true, false, "0.0.1-pre.0-SNAPSHOT"),
+        Case("0.0.1", listOf(), MINOR, true, false, "0.1.0-pre.0-SNAPSHOT"),
+        Case("0.0.1", listOf(), MAJOR, true, false, "1.0.0-pre.0-SNAPSHOT"),
+        Case("0.0.1", listOf(), null, false, true, "0.0.1-pre.0"),
+        Case("0.0.1", listOf(), PATCH, false, true, "0.0.1-pre.0"),
+        Case("0.0.1", listOf(), MINOR, false, true, "0.1.0-pre.0"),
+        Case("0.0.1", listOf(), MAJOR, false, true, "1.0.0-pre.0"),
+        Case("0.0.1", listOf(), null, true, true, "0.0.1-pre.0-SNAPSHOT"),
+        Case("0.0.1", listOf(), PATCH, true, true, "0.0.1-pre.0-SNAPSHOT"),
+        Case("0.0.1", listOf(), MINOR, true, true, "0.1.0-pre.0-SNAPSHOT"),
+        Case("0.0.1", listOf(), MAJOR, true, true, "1.0.0-pre.0-SNAPSHOT"),
+        Case("0.1.0", listOf(), null, false, false, "0.1.0-pre.0"),
+        Case("0.1.0", listOf(), PATCH, false, false, "0.1.0-pre.0"),
+        Case("0.1.0", listOf(), MINOR, false, false, "0.1.0-pre.0"),
+        Case("0.1.0", listOf(), MAJOR, false, false, "1.0.0-pre.0"),
+        Case("0.1.0", listOf("0.2.0"), null, false, false, "0.2.1-pre.0"),
+        Case("0.1.0", listOf("0.2.0"), PATCH, false, false, "0.2.1-pre.0"),
+        Case("0.1.0", listOf("0.2.0"), MINOR, false, false, "0.3.0-pre.0"),
+        Case("0.1.0", listOf("0.2.0"), MAJOR, false, false, "1.0.0-pre.0"),
+        Case("0.1.0", listOf("0.2.0-pre.0"), null, false, false, "0.2.1-pre.0"),
+        Case("0.1.0", listOf("0.2.0-pre.0"), PATCH, false, false, "0.2.1-pre.0"),
+        Case("0.1.0", listOf("0.2.0-pre.0"), MINOR, false, false, "0.3.0-pre.0"),
+        Case("0.1.0", listOf("0.2.0-pre.0"), MAJOR, false, false, "1.0.0-pre.0"),
+        Case("0.1.0", listOf(), null, true, false, "0.1.0-pre.0-SNAPSHOT"),
+        Case("0.1.0", listOf(), PATCH, true, false, "0.1.0-pre.0-SNAPSHOT"),
+        Case("0.1.0", listOf(), MINOR, true, false, "0.1.0-pre.0-SNAPSHOT"),
+        Case("0.1.0", listOf(), MAJOR, true, false, "1.0.0-pre.0-SNAPSHOT"),
+        Case("0.1.0", listOf("0.2.0"), null, true, false, "0.2.1-pre.0-SNAPSHOT"),
+        Case("0.1.0", listOf("0.2.0"), PATCH, true, false, "0.2.1-pre.0-SNAPSHOT"),
+        Case("0.1.0", listOf("0.2.0"), MINOR, true, false, "0.3.0-pre.0-SNAPSHOT"),
+        Case("0.1.0", listOf("0.2.0"), MAJOR, true, false, "1.0.0-pre.0-SNAPSHOT"),
+        Case("0.1.0", listOf("0.2.0-pre.0"), null, true, false, "0.2.1-pre.0-SNAPSHOT"),
+        Case("0.1.0", listOf("0.2.0-pre.0"), PATCH, true, false, "0.2.1-pre.0-SNAPSHOT"),
+        Case("0.1.0", listOf("0.2.0-pre.0"), MINOR, true, false, "0.3.0-pre.0-SNAPSHOT"),
+        Case("0.1.0", listOf("0.2.0-pre.0"), MAJOR, true, false, "1.0.0-pre.0-SNAPSHOT"),
+        Case("0.1.0", listOf(), null, false, true, "0.1.0-pre.0"),
+        Case("0.1.0", listOf(), PATCH, false, true, "0.1.0-pre.0"),
+        Case("0.1.0", listOf(), MINOR, false, true, "0.1.0-pre.0"),
+        Case("0.1.0", listOf(), MAJOR, false, true, "1.0.0-pre.0"),
+        Case("0.1.0", listOf("0.2.0"), null, false, true, "0.2.1-pre.0"),
+        Case("0.1.0", listOf("0.2.0"), PATCH, false, true, "0.2.1-pre.0"),
+        Case("0.1.0", listOf("0.2.0"), MINOR, false, true, "0.3.0-pre.0"),
+        Case("0.1.0", listOf("0.2.0"), MAJOR, false, true, "1.0.0-pre.0"),
+        Case("0.1.0", listOf("0.2.0-pre.0"), null, false, true, "0.2.1-pre.0"),
+        Case("0.1.0", listOf("0.2.0-pre.0"), PATCH, false, true, "0.2.1-pre.0"),
+        Case("0.1.0", listOf("0.2.0-pre.0"), MINOR, false, true, "0.3.0-pre.0"),
+        Case("0.1.0", listOf("0.2.0-pre.0"), MAJOR, false, true, "1.0.0-pre.0"),
+        Case("0.1.0", listOf(), null, true, true, "0.1.0-pre.0-SNAPSHOT"),
+        Case("0.1.0", listOf(), PATCH, true, true, "0.1.0-pre.0-SNAPSHOT"),
+    ))
+
+    @TestFactory
+    fun cases1() = tests(listOf(
+        Case("0.1.0", listOf(), MINOR, true, true, "0.1.0-pre.0-SNAPSHOT"),
+        Case("0.1.0", listOf(), MAJOR, true, true, "1.0.0-pre.0-SNAPSHOT"),
+        Case("0.1.0", listOf("0.2.0"), null, true, true, "0.2.1-pre.0-SNAPSHOT"),
+        Case("0.1.0", listOf("0.2.0"), PATCH, true, true, "0.2.1-pre.0-SNAPSHOT"),
+        Case("0.1.0", listOf("0.2.0"), MINOR, true, true, "0.3.0-pre.0-SNAPSHOT"),
+        Case("0.1.0", listOf("0.2.0"), MAJOR, true, true, "1.0.0-pre.0-SNAPSHOT"),
+        Case("0.1.0", listOf("0.2.0-pre.0"), null, true, true, "0.2.1-pre.0-SNAPSHOT"),
+        Case("0.1.0", listOf("0.2.0-pre.0"), PATCH, true, true, "0.2.1-pre.0-SNAPSHOT"),
+        Case("0.1.0", listOf("0.2.0-pre.0"), MINOR, true, true, "0.3.0-pre.0-SNAPSHOT"),
+        Case("0.1.0", listOf("0.2.0-pre.0"), MAJOR, true, true, "1.0.0-pre.0-SNAPSHOT"),
+        Case("0.1.1", listOf(), null, false, false, "0.1.1-pre.0"),
+        Case("0.1.1", listOf(), PATCH, false, false, "0.1.1-pre.0"),
+        Case("0.1.1", listOf(), MINOR, false, false, "0.2.0-pre.0"),
+        Case("0.1.1", listOf(), MAJOR, false, false, "1.0.0-pre.0"),
+        Case("0.1.1", listOf(), null, true, false, "0.1.1-pre.0-SNAPSHOT"),
+        Case("0.1.1", listOf(), PATCH, true, false, "0.1.1-pre.0-SNAPSHOT"),
+        Case("0.1.1", listOf(), MINOR, true, false, "0.2.0-pre.0-SNAPSHOT"),
+        Case("0.1.1", listOf(), MAJOR, true, false, "1.0.0-pre.0-SNAPSHOT"),
+        Case("0.1.1", listOf(), null, false, true, "0.1.1-pre.0"),
+        Case("0.1.1", listOf(), PATCH, false, true, "0.1.1-pre.0"),
+        Case("0.1.1", listOf(), MINOR, false, true, "0.2.0-pre.0"),
+        Case("0.1.1", listOf(), MAJOR, false, true, "1.0.0-pre.0"),
+        Case("0.1.1", listOf(), null, true, true, "0.1.1-pre.0-SNAPSHOT"),
+        Case("0.1.1", listOf(), PATCH, true, true, "0.1.1-pre.0-SNAPSHOT"),
+        Case("0.1.1", listOf(), MINOR, true, true, "0.2.0-pre.0-SNAPSHOT"),
+        Case("0.1.1", listOf(), MAJOR, true, true, "1.0.0-pre.0-SNAPSHOT"),
+        Case("1.0.0", listOf(), null, false, false, "1.0.0-pre.0"),
+        Case("1.0.0", listOf(), PATCH, false, false, "1.0.0-pre.0"),
+        Case("1.0.0", listOf(), MINOR, false, false, "1.0.0-pre.0"),
+        Case("1.0.0", listOf(), MAJOR, false, false, "1.0.0-pre.0"),
+        Case("1.0.0", listOf(), null, true, false, "1.0.0-pre.0-SNAPSHOT"),
+        Case("1.0.0", listOf(), PATCH, true, false, "1.0.0-pre.0-SNAPSHOT"),
+        Case("1.0.0", listOf(), MINOR, true, false, "1.0.0-pre.0-SNAPSHOT"),
+        Case("1.0.0", listOf(), MAJOR, true, false, "1.0.0-pre.0-SNAPSHOT"),
+        Case("1.0.0", listOf(), null, false, true, "1.0.0-pre.0"),
+        Case("1.0.0", listOf(), PATCH, false, true, "1.0.0-pre.0"),
+        Case("1.0.0", listOf(), MINOR, false, true, "1.0.0-pre.0"),
+        Case("1.0.0", listOf(), MAJOR, false, true, "1.0.0-pre.0"),
+        Case("1.0.0", listOf(), null, true, true, "1.0.0-pre.0-SNAPSHOT"),
+        Case("1.0.0", listOf(), PATCH, true, true, "1.0.0-pre.0-SNAPSHOT"),
+        Case("1.0.0", listOf(), MINOR, true, true, "1.0.0-pre.0-SNAPSHOT"),
+        Case("1.0.0", listOf(), MAJOR, true, true, "1.0.0-pre.0-SNAPSHOT"),
+        Case("1.0.1", listOf(), null, false, false, "1.0.1-pre.0"),
+        Case("1.0.1", listOf(), PATCH, false, false, "1.0.1-pre.0"),
+        Case("1.0.1", listOf(), MINOR, false, false, "1.1.0-pre.0"),
+        Case("1.0.1", listOf(), MAJOR, false, false, "2.0.0-pre.0"),
+        Case("1.0.1", listOf(), null, true, false, "1.0.1-pre.0-SNAPSHOT"),
+        Case("1.0.1", listOf(), PATCH, true, false, "1.0.1-pre.0-SNAPSHOT"),
+        Case("1.0.1", listOf(), MINOR, true, false, "1.1.0-pre.0-SNAPSHOT"),
+        Case("1.0.1", listOf(), MAJOR, true, false, "2.0.0-pre.0-SNAPSHOT"),
+        Case("1.0.1", listOf(), null, false, true, "1.0.1-pre.0"),
+        Case("1.0.1", listOf(), PATCH, false, true, "1.0.1-pre.0"),
+        Case("1.0.1", listOf(), MINOR, false, true, "1.1.0-pre.0"),
+        Case("1.0.1", listOf(), MAJOR, false, true, "2.0.0-pre.0"),
+        Case("1.0.1", listOf(), null, true, true, "1.0.1-pre.0-SNAPSHOT"),
+        Case("1.0.1", listOf(), PATCH, true, true, "1.0.1-pre.0-SNAPSHOT"),
+        Case("1.0.1", listOf(), MINOR, true, true, "1.1.0-pre.0-SNAPSHOT"),
+        Case("1.0.1", listOf(), MAJOR, true, true, "2.0.0-pre.0-SNAPSHOT"),
+        Case("1.1.0", listOf(), null, false, false, "1.1.0-pre.0"),
+        Case("1.1.0", listOf(), PATCH, false, false, "1.1.0-pre.0"),
+        Case("1.1.0", listOf(), MINOR, false, false, "1.1.0-pre.0"),
+        Case("1.1.0", listOf(), MAJOR, false, false, "2.0.0-pre.0"),
+        Case("1.1.0", listOf(), null, true, false, "1.1.0-pre.0-SNAPSHOT"),
+        Case("1.1.0", listOf(), PATCH, true, false, "1.1.0-pre.0-SNAPSHOT"),
+        Case("1.1.0", listOf(), MINOR, true, false, "1.1.0-pre.0-SNAPSHOT"),
+        Case("1.1.0", listOf(), MAJOR, true, false, "2.0.0-pre.0-SNAPSHOT"),
+        Case("1.1.0", listOf(), null, false, true, "1.1.0-pre.0"),
+        Case("1.1.0", listOf(), PATCH, false, true, "1.1.0-pre.0"),
+        Case("1.1.0", listOf(), MINOR, false, true, "1.1.0-pre.0"),
+        Case("1.1.0", listOf(), MAJOR, false, true, "2.0.0-pre.0"),
+    ))
+
+    @TestFactory
+    fun cases2() = tests(listOf(
+        Case("1.1.0", listOf(), null, true, true, "1.1.0-pre.0-SNAPSHOT"),
+        Case("1.1.0", listOf(), PATCH, true, true, "1.1.0-pre.0-SNAPSHOT"),
+        Case("1.1.0", listOf(), MINOR, true, true, "1.1.0-pre.0-SNAPSHOT"),
+        Case("1.1.0", listOf(), MAJOR, true, true, "2.0.0-pre.0-SNAPSHOT"),
+        Case("1.1.1", listOf(), null, false, false, "1.1.1-pre.0"),
+        Case("1.1.1", listOf(), PATCH, false, false, "1.1.1-pre.0"),
+        Case("1.1.1", listOf(), MINOR, false, false, "1.2.0-pre.0"),
+        Case("1.1.1", listOf(), MAJOR, false, false, "2.0.0-pre.0"),
+        Case("1.1.1", listOf(), null, true, false, "1.1.1-pre.0-SNAPSHOT"),
+        Case("1.1.1", listOf(), PATCH, true, false, "1.1.1-pre.0-SNAPSHOT"),
+        Case("1.1.1", listOf(), MINOR, true, false, "1.2.0-pre.0-SNAPSHOT"),
+        Case("1.1.1", listOf(), MAJOR, true, false, "2.0.0-pre.0-SNAPSHOT"),
+        Case("1.1.1", listOf(), null, false, true, "1.1.1-pre.0"),
+        Case("1.1.1", listOf(), PATCH, false, true, "1.1.1-pre.0"),
+        Case("1.1.1", listOf(), MINOR, false, true, "1.2.0-pre.0"),
+        Case("1.1.1", listOf(), MAJOR, false, true, "2.0.0-pre.0"),
+        Case("1.1.1", listOf(), null, true, true, "1.1.1-pre.0-SNAPSHOT"),
+        Case("1.1.1", listOf(), PATCH, true, true, "1.1.1-pre.0-SNAPSHOT"),
+        Case("1.1.1", listOf(), MINOR, true, true, "1.2.0-pre.0-SNAPSHOT"),
+        Case("1.1.1", listOf(), MAJOR, true, true, "2.0.0-pre.0-SNAPSHOT"),
+    ))
+
+    private fun tests(cases: List<Case>) = cases.mapIndexed { index, c ->
+        dynamicTest("NewPreRelease $index: $c") {
+            TestRepository().use { repo ->
+                c.tagNames.forEach { repo.makeChanges().commitAndTag(it, c.annotated) }
+                repo.makeChanges().commit()
+                val version = repo.version(c.snapshot)
+                version.newPreRelease = true
+                version.bump = c.bumpComponent
+                version.config.startingVersion = c.startingVersion
+                version.config.preRelease = preRelease("pre.0")
+                assertEquals(c.expectedVersion, version.toString())
+            }
+        }
+    }
+}

@@ -45,11 +45,11 @@ class SemanticBuildVersion(val project: Project) {
 
         for(message in versionUtils.autobumpMessages) {
             if(!newPreRelease && autobump.newPreReleasePattern != null) {
-                newPreRelease = autobump.newPreReleasePattern!!.matcher(message).find()
+                newPreRelease = autobump.newPreReleasePattern!!.containsMatchIn(message)
             }
 
             if(!promoteToRelease && autobump.promoteToReleasePattern != null) {
-                promoteToRelease = autobump.promoteToReleasePattern!!.matcher(message).find()
+                promoteToRelease = autobump.promoteToReleasePattern!!.containsMatchIn(message)
             }
 
             // If manual bump is forced anyway, no commit message matching for bump components is necessary
@@ -66,7 +66,7 @@ class SemanticBuildVersion(val project: Project) {
             // the one we are already autobumping are checked.
             val current = componentToAutobump
             componentToAutobump = patterns.firstOrNull { (component, pattern) ->
-                (current == null || component > current) && pattern.matcher(message).find()
+                (current == null || component > current) && pattern.containsMatchIn(message)
             }?.first ?: current
         }
 

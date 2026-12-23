@@ -10,7 +10,6 @@ import org.eclipse.jgit.storage.file.FileRepositoryBuilder
 import org.gradle.tooling.BuildException
 import java.io.File
 import java.io.IOException
-import java.util.regex.Pattern
 
 /**
  * Created on 1/11/17 at 2:43 PM
@@ -105,7 +104,7 @@ open class VersionUtils(private val version: SemanticBuildVersion, workingDirect
                 }
 
                 version.snapshot = false
-                val headVersion = TAG_PREFIX_PATTERN.matcher(headTag).replaceFirst("")
+                val headVersion = TAG_PREFIX_PATTERN.replaceFirst(headTag, "")
                 return if(version.forceVersion) incrementVersion(headVersion) else headVersion
             }
         }
@@ -150,7 +149,7 @@ open class VersionUtils(private val version: SemanticBuildVersion, workingDirect
                 // We are promoting a pre-release to release, so nothing to bump
                 version.promoteToRelease -> VersionComponent.NONE
                 // If latest version is not a pre-release or if we are making a new pre-release, then bump patch
-                !PRE_RELEASE_PATTERN.matcher(latestVersion).find() || version.newPreRelease -> VersionComponent.PATCH
+                !PRE_RELEASE_PATTERN.containsMatchIn(latestVersion) || version.newPreRelease -> VersionComponent.PATCH
                 // Looks like the latest version is a pre-release version, but we can't bump it because we don't have
                 // a config that tells us how to do it
                 version.config.preRelease == null -> throw BuildException("Cannot bump version because the latest version is '$latestVersion', which contains pre-release identifiers. However, no preRelease configuration has been specified", null)
@@ -208,12 +207,12 @@ open class VersionUtils(private val version: SemanticBuildVersion, workingDirect
             VersionComponent.MINOR -> latest.bumpMinor()
             VersionComponent.PATCH -> latest.bumpPatch()
             VersionComponent.PRE_RELEASE -> {
-                if(!PRE_RELEASE_PATTERN.matcher(baseVersion).find()) {
+                if(!PRE_RELEASE_PATTERN.containsMatchIn(baseVersion)) {
                     throw BuildException("Cannot bump pre-release because the latest version is not a pre-release version. To create a new pre-release version, use newPreRelease instead", null)
                 }
 
                 val latestPreRelease = baseVersion.substringAfter('-')
-                val nextPreRelease = version.config.preRelease!!.bump!!.dehydrate().call(latestPreRelease)?.toString()
+                val nextPreRelease = version.config.preRelease!!.bump!!.invoke(latestPreRelease)
 
                 if(!isValidPreReleasePart(nextPreRelease)) {
                     throw BuildException("Bumped pre-release version '$nextPreRelease' is not a valid pre-release version. Identifiers must comprise only ASCII alphanumerics and hyphen, and numeric identifiers must not include leading zeroes", null)
@@ -236,7 +235,7 @@ open class VersionUtils(private val version: SemanticBuildVersion, workingDirect
             val tags = filterTags(repository.refDatabase.getRefsByPrefix(Constants.R_TAGS)
                 .map { it.name.substring(Constants.R_TAGS.length) }).toCollection(LinkedHashSet())
             this.tags = tags
-            val versionByTag = tags.associateWith { TAG_PREFIX_PATTERN.matcher(it).replaceFirst("") }
+            val versionByTag = tags.associateWith { TAG_PREFIX_PATTERN.replaceFirst(it, "") }
             this.versionByTag = versionByTag
             // While we are going through the commits, we will also collect the messages if autobump is enabled
             val messages = if(version.config.autobump.isEnabled) mutableListOf<String>() else null
@@ -288,10 +287,10 @@ open class VersionUtils(private val version: SemanticBuildVersion, workingDirect
         val config = version.config
 
         return tags
-            .filter { config.tagPattern.matcher(it).find() }
-            .filter { VERSION_PATTERN.matcher(it).matches() }
-            .filter { config.matching == null || config.matching!!.toPattern().matcher(it).find() }
-            .filter { config.preRelease == null || !PRE_RELEASE_PATTERN.matcher(it).find() || config.preRelease!!.getPattern().matcher(it).find() }
+            .filter { config.tagPattern.containsMatchIn(it) }
+            .filter { VERSION_PATTERN.matches(it) }
+            .filter { config.matching == null || config.matching!!.toRegex().containsMatchIn(it) }
+            .filter { config.preRelease == null || !PRE_RELEASE_PATTERN.containsMatchIn(it) || config.preRelease!!.toRegex().containsMatchIn(it) }
     }
 
     open fun cleanup() {
@@ -303,12 +302,11 @@ open class VersionUtils(private val version: SemanticBuildVersion, workingDirect
 
     companion object {
         private val PRE_RELEASE_PART_REGEX = Regex("(?!-)(?:(?:[1-9]\\d*+|\\p{Alpha}|[\\p{Alnum}-]*[\\p{Alpha}-][\\p{Alnum}-]*+)(?<!-)(?:\\.(?![$-])|$)?+)++")
-        private val PRE_RELEASE_PATTERN = Pattern.compile("\\d++\\.\\d++\\.\\d++-[\\p{Alnum}.-]++")
-        private val VERSION_PATTERN = Pattern.compile(".*\\d++\\.\\d++\\.\\d++.*")
-        private val TAG_PREFIX_PATTERN = Pattern.compile("^(?!\\d++\\.\\d++\\.\\d)(?:.(?!\\d++\\.\\d++\\.\\d))*.")
+        private val PRE_RELEASE_PATTERN = Regex("\\d++\\.\\d++\\.\\d++-[\\p{Alnum}.-]++")
+        private val VERSION_PATTERN = Regex(".*\\d++\\.\\d++\\.\\d++.*")
+        private val TAG_PREFIX_PATTERN = Regex("^(?!\\d++\\.\\d++\\.\\d)(?:.(?!\\d++\\.\\d++\\.\\d))*.")
         private val VERSION_COMPARATOR = VersionComparator()
 
-        @JvmStatic
         fun isValidPreReleasePart(preReleasePart: String?) = preReleasePart != null && preReleasePart.matches(PRE_RELEASE_PART_REGEX)
     }
 }

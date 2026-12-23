@@ -2,17 +2,15 @@ package net.vivin.gradle.versioning
 
 import org.gradle.api.Action
 import org.gradle.tooling.BuildException
-import java.util.regex.Pattern
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
 
-// open, so that Gradle can decorate it as the settings extension (adds Closure variants of the Action methods)
+// Open so Gradle can decorate the settings extension.
 open class SemanticBuildVersionConfiguration {
 
     /**
      * Whether any option was read or written. As the `semanticBuildVersioning` settings extension this marks that the
-     * settings script uses it, which opts the root project into versioning (like a `semantic-build-versioning.gradle`
-     * file would).
+     * settings script uses it, which opts the root project into versioning.
      */
     internal var configured = false
 
@@ -20,7 +18,7 @@ open class SemanticBuildVersionConfiguration {
     var tagPrefix by tracked("")
     var snapshotSuffix by tracked("SNAPSHOT")
 
-    var tagPattern by tracked<Pattern>(Pattern.compile("\\d++\\.\\d++\\.\\d++"))
+    var tagPattern by tracked(Regex("\\d++\\.\\d++\\.\\d++"))
 
     var matching by tracked<VersionsMatching?>(null)
     var preRelease by tracked<PreRelease?>(null)

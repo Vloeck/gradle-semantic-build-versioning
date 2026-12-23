@@ -1,14 +1,12 @@
 package net.vivin.gradle.versioning
 
-import groovy.lang.Closure
 import org.gradle.tooling.BuildException
-import java.util.regex.Pattern
 
 class PreRelease {
 
     var startingVersion: String? = null
-    private var patternSuffix: String? = ".*+$"
-    var bump: Closure<*>? = null
+    var pattern: Regex? = Regex(".*+$")
+    var bump: ((String) -> String?)? = null
 
     fun validate() {
         val startingVersion = startingVersion
@@ -16,7 +14,7 @@ class PreRelease {
             throw BuildException("A startingVersion must be specified in preRelease", null)
         }
 
-        if(patternSuffix.isNullOrEmpty()) {
+        if(pattern?.pattern.isNullOrEmpty()) {
             throw BuildException("A valid pattern must be specified in preRelease", null)
         }
 
@@ -28,7 +26,7 @@ class PreRelease {
             return
         }
 
-        Pattern.compile("\\.").split(startingVersion).forEach { component ->
+        startingVersion.split('.').forEach { component ->
             if(!component.matches(Regex("[\\p{Alnum}-]++"))) {
                 throw BuildException("Identifiers must comprise only ASCII alphanumerics and hyphen", null)
             }
@@ -43,17 +41,13 @@ class PreRelease {
      * Kotlin-friendly way to set the bumping scheme, e.g. `bump { "alpha.${it.substringAfter('.').toInt() + 1}" }`.
      * The latest pre-release identifiers are passed in, the next ones are returned.
      */
-    fun bump(scheme: (String) -> Any?) {
-        bump = object : Closure<Any?>(null) {
-            @Suppress("unused") // called reflectively by Closure.call
-            fun doCall(latestPreRelease: String) = scheme(latestPreRelease)
-        }
+    fun bump(scheme: (String) -> String?) {
+        bump = scheme
     }
 
-    // the configured value is the pre-release suffix pattern, but it is read back as the full version pattern
-    fun setPattern(pattern: String?) {
-        patternSuffix = pattern
+    fun toRegex(): Regex {
+        val pattern = pattern!!
+        val suffix = if(RegexOption.LITERAL in pattern.options) Regex.escape(pattern.pattern) else pattern.pattern
+        return Regex("\\d++\\.\\d++\\.\\d++-$suffix", pattern.options - RegexOption.LITERAL)
     }
-
-    fun getPattern(): Pattern = Pattern.compile("\\d++\\.\\d++\\.\\d++-$patternSuffix")
 }
