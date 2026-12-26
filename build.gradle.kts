@@ -3,11 +3,9 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 
 plugins {
     id("com.gradle.plugin-publish") version "2.2.1"
-    id("io.alcide.gradle-semantic-build-versioning") apply false
     kotlin("jvm") version "2.5.0"
     jacoco
 }
-
 
 group = "de.vloeck"
 
@@ -20,6 +18,21 @@ tasks.publishPlugins {
 
 repositories {
     mavenCentral()
+}
+
+publishing {
+    repositories {
+        providers.gradleProperty("reposilite.url").orNull?.let { repositoryUrl ->
+            maven {
+                name = "reposilite"
+                url = uri(repositoryUrl)
+                credentials {
+                    username = providers.gradleProperty("reposilite.user").orNull
+                    password = providers.gradleProperty("reposilite.token").orNull
+                }
+            }
+        }
+    }
 }
 
 kotlin {

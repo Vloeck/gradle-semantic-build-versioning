@@ -59,6 +59,16 @@ $ cd  gradle-semantic-build-versioning
 $ ./gradlew publishToMavenLocal
 ```
 
+To publish to Reposilite, set these properties in your user-level `~/.gradle/gradle.properties`:
+
+```properties
+reposilite.url=https://repo.example.com/releases
+reposilite.user=your-user
+reposilite.token=your-token
+```
+
+Then run `./gradlew publishAllPublicationsToReposiliteRepository`. The repository is added only when `reposilite.url` is set; the token is used as the repository password.
+
 **In settings.gradle.kts**
 
 ```kotlin
